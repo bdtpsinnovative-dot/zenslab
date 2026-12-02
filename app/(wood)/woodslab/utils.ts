@@ -60,6 +60,7 @@ export const getEffectiveStatus = (row: any) => {
   if (row?.specs?.pending === true || row?.specs?.pending === "true") return "pending";
 
   const rawSt = normalizeStatus(row?.status);
+  if (rawSt === "paused") return "paused";
   if (rawSt === "sold") return "sold";
   if (rawSt === "draft") return "draft";
   if (rawSt === "archived") return "archived";

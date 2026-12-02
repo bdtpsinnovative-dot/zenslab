@@ -41,6 +41,17 @@ const LIST_SELECT_META =
 const RECOMMEND_SELECT_META =
   'id,name,sku,price,image_url,status,specs,updated_at,favorite_count'
 
+export const CLOSED_PRODUCT_STATUSES = ['paused', 'inactive', 'draft', 'archived'] as const
+
+export function isClosedProductStatus(status?: string | null): boolean {
+  const s = String(status || '').toLowerCase().trim()
+  return (CLOSED_PRODUCT_STATUSES as readonly string[]).includes(s)
+}
+
+function applyActiveProductFilter<T extends { or: (filters: string) => T }>(query: T): T {
+  return query.or('status.is.null,status.not.in.(paused,inactive,draft,archived)')
+}
+
 export function getCategoryFilter(category: CategoryKey): {
   categoryId?: string
   specType?: string
@@ -148,17 +159,21 @@ export async function getCachedMinMax(col: string, category: CategoryKey = 'all'
     async () => {
       const { categoryId, specType, excludeCategories } = getCategoryFilter(category)
 
-      let qMin = supabaseServer
-        .from(TABLE)
-        .select(col)
-        .not(col, 'is', null)
+      let qMin = applyActiveProductFilter(
+        supabaseServer
+          .from(TABLE)
+          .select(col)
+          .not(col, 'is', null)
+      )
         .order(col, { ascending: true })
         .limit(1)
         .single()
-      let qMax = supabaseServer
-        .from(TABLE)
-        .select(col)
-        .not(col, 'is', null)
+      let qMax = applyActiveProductFilter(
+        supabaseServer
+          .from(TABLE)
+          .select(col)
+          .not(col, 'is', null)
+      )
         .order(col, { ascending: false })
         .limit(1)
         .single()
@@ -195,7 +210,9 @@ export async function getCachedRangeValues(col: string, category: CategoryKey = 
     async () => {
       const { categoryId, specType, excludeCategories } = getCategoryFilter(category)
 
-      let query = supabaseServer.from(TABLE).select(col).not(col, 'is', null).limit(2000)
+      let query = applyActiveProductFilter(
+        supabaseServer.from(TABLE).select(col).not(col, 'is', null).limit(2000)
+      )
       if (categoryId) query = query.eq('category_id', categoryId)
       if (specType) query = query.eq('specs->>spec_type', specType)
       if (excludeCategories?.length) {
@@ -219,7 +236,9 @@ export async function getCachedDistinctOptions(category: CategoryKey = 'all') {
     async () => {
       const { categoryId, specType, excludeCategories } = getCategoryFilter(category)
 
-      let query = supabaseServer.from(TABLE).select('specs').limit(3000)
+      let query = applyActiveProductFilter(
+        supabaseServer.from(TABLE).select('specs').limit(3000)
+      )
       if (categoryId) query = query.eq('category_id', categoryId)
       if (specType) query = query.eq('specs->>spec_type', specType)
       if (excludeCategories?.length) {
@@ -306,9 +325,11 @@ export async function getCachedProductListMeta(params: {
       const offset = page * limit
       const { categoryId, specType, excludeCategories } = getCategoryFilter(category)
 
-      let query = supabaseServer
-        .from(TABLE)
-        .select(LIST_SELECT_META, { count: 'exact' })
+      let query = applyActiveProductFilter(
+        supabaseServer
+          .from(TABLE)
+          .select(LIST_SELECT_META, { count: 'exact' })
+      )
         .range(offset, offset + limit - 1)
         .order('status', { ascending: true })
         .order('updated_at', { ascending: false })
@@ -355,10 +376,12 @@ export async function getCachedProductListMeta(params: {
 export async function getCachedSitemapProducts() {
   return safeCached(
     async () => {
-      const { data } = await supabaseServer
-        .from(TABLE)
-        .select('id, updated_at')
-        .eq('category_id', 'SLABS')
+      const { data } = await applyActiveProductFilter(
+        supabaseServer
+          .from(TABLE)
+          .select('id, updated_at')
+          .eq('category_id', 'SLABS')
+      )
         .order('updated_at', { ascending: false })
         .limit(500)
       return data || []

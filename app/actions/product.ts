@@ -15,6 +15,7 @@ import {
   getCachedRangeValues,
   getCachedRecommendProductsMeta,
   getCategoryFilter,
+  isClosedProductStatus,
 } from '@/lib/zenslab-cache'
 
 export type CategoryKey = 'all' | 'slabs' | 'rough' | 'leg' | 'chair'
@@ -121,15 +122,17 @@ export async function getProducts(
     }
 
     const liveMap = await fetchLiveStockMap(cached.data.map((r: any) => r.id))
-    const merged = cached.data.map((row: any) => {
-      const live = liveMap.get(String(row.id))
-      if (!live) return { ...row, stock: [] }
-      return {
-        ...row,
-        status: live.status ?? row.status,
-        stock: live.stock,
-      }
-    })
+    const merged = cached.data
+      .map((row: any) => {
+        const live = liveMap.get(String(row.id))
+        if (!live) return { ...row, stock: [] }
+        return {
+          ...row,
+          status: live.status ?? row.status,
+          stock: live.stock,
+        }
+      })
+      .filter((row: any) => !isClosedProductStatus(row.status))
 
     return { data: sortByLiveStockFirst(merged), count: cached.count }
   }
@@ -192,7 +195,11 @@ export async function getProducts(
     console.error('SERVER ACTION - Supabase query failed:', error)
   }
 
-  return { data: sortByLiveStockFirst(data || []), count: count || 0 }
+  const visibleRows = hasStatusFilter
+    ? (data || [])
+    : (data || []).filter((row: any) => !isClosedProductStatus(row.status))
+
+  return { data: sortByLiveStockFirst(visibleRows), count: hasStatusFilter ? (count || 0) : visibleRows.length }
 }
 
 // 1.3 ✅ ดึงค่า Min/Max สำหรับ Slider (แคช 1 ปี)

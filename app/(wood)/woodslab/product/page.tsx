@@ -71,6 +71,7 @@ const STATUS_META: any = {
   reserved: { label: "Booked", canBuy: false, overlay: true, jp: "Reserved", en: "BOOKED" },
   hold: { label: "Booked", canBuy: false, overlay: true, jp: "Reserved", en: "BOOKED" },
   sold: { label: "Sold Out", canBuy: false, overlay: true, jp: "SOLD OUT", en: "SOLD OUT" },
+  paused: { label: "ปิดการขายชั่วคราว", canBuy: false, overlay: false },
   archived: { label: "Archive", canBuy: false, overlay: false },
   inactive: { label: "Archive", canBuy: false, overlay: false },
   draft: { label: "Draft", canBuy: false, overlay: false },
@@ -217,6 +218,7 @@ function ProductContent() {
 
     // 2. เช็ค Status พิเศษ
     const st = String(row?.status || "").toLowerCase().trim()
+    if (st === "paused") return "paused"
     if (st === "sold" || st === "sold out" || st === "sold_out") return "sold"
     if (st === "draft") return "draft"
     if (st === "on_request") return "on_request"
